@@ -24,25 +24,37 @@ function stubHost () {
 
 const preStep = (host) => host.listeners.find((entry) => entry.event === 'agent/pre-step')
 
-test('a voice-marked message gets clean text and a notice beside it', () => {
+test('a message the channel marked as spoken keeps its text and gets a notice beside it', () => {
   const messages = [{
     id: 'm1',
     role: 'user',
-    content: [{ type: 'text', text: '--- # voice device=pixel\nвключи свет в коридоре' }],
-    source: { kind: 'user', rpcId: 'r1' },
+    content: [{ type: 'text', text: 'включи свет в коридоре' }],
+    source: { kind: 'dsh-nodes', voice: true },
   }]
 
   const rewritten = annotateVoiceMessages(messages)
 
   assert.equal(rewritten.length, 2)
-  assert.deepEqual(rewritten[0].content, [{ type: 'text', text: 'включи свет в коридоре' }])
-  assert.equal(rewritten[0].id, 'm1')
+  assert.equal(rewritten[0], messages[0], 'the person\'s message travels as it is: same object, same text')
   assert.equal(rewritten[1].role, 'user')
   assert.equal(rewritten[1].source.kind, 'plugin:dsh-voice')
   assert.match(rewritten[1].content[0].text, /пришёл голосом/)
-  assert.match(rewritten[1].content[0].text, /pixel/)
-  // The original message object is never mutated: the channel may still own it.
-  assert.match(messages[0].content[0].text, /--- # voice/)
+  // Nothing is read out of the text, so nothing is invented into the notice either: the
+  // marker that used to carry options is gone, and the notice states no facts.
+  assert.doesNotMatch(rewritten[1].content[0].text, /устройство/)
+})
+
+test('a marker written in the text is not a voice request any more', () => {
+  // The transcript is no longer searched for a marker: an old-style block in someone's
+  // text — quoted from a prompt, say — is their words, not the channel's.
+  const messages = [{
+    id: 'm1b',
+    role: 'user',
+    content: [{ type: 'text', text: '--- # voice device=pixel\nвключи свет в коридоре' }],
+    source: { kind: 'user', rpcId: 'r1' },
+  }]
+
+  assert.equal(annotateVoiceMessages(messages), null)
 })
 
 test('an Android message marked in its source needs no marker in the text', () => {
@@ -56,49 +68,37 @@ test('an Android message marked in its source needs no marker in the text', () =
   const rewritten = annotateVoiceMessages(messages)
 
   assert.equal(rewritten.length, 2)
-  assert.deepEqual(rewritten[0].content, [{ type: 'text', text: 'включи свет' }])
+  assert.equal(rewritten[0], messages[0], 'the transcript is not rewritten')
   assert.equal(rewritten[1].source.kind, 'plugin:dsh-voice')
 })
 
 test('text messages, assistant messages and other plugins are untouched', () => {
   const messages = [
     { id: 'a', role: 'user', content: [{ type: 'text', text: 'обычный текст' }], source: { kind: 'user' } },
-    { id: 'b', role: 'assistant', content: [{ type: 'text', text: '--- # say\nответ' }] },
+    { id: 'b', role: 'assistant', content: [{ type: 'text', text: 'ответ' }] },
     { id: 'c', role: 'user', content: [{ type: 'text', text: 'служебка' }], source: { kind: 'plugin:dsh-im' } },
   ]
 
   assert.equal(annotateVoiceMessages(messages), null)
 })
 
-test('attachments travel with the cleaned text', () => {
+test('attachments travel with the message, next to the notice', () => {
   const messages = [{
     id: 'm3',
     role: 'user',
     content: [
-      { type: 'text', text: '--- # voice\nпосмотри на фото' },
+      { type: 'text', text: 'посмотри на фото' },
       { type: 'image', attachment: 'img-1' },
     ],
-    source: { kind: 'user' },
+    source: { kind: 'dsh-nodes', voice: true },
   }]
 
-  const [cleaned] = annotateVoiceMessages(messages)
-  assert.deepEqual(cleaned.content, [
+  const [spoken, notice] = annotateVoiceMessages(messages)
+  assert.deepEqual(spoken.content, [
     { type: 'text', text: 'посмотри на фото' },
     { type: 'image', attachment: 'img-1' },
   ])
-})
-
-test('a marker with no body is not a voice request and stays untouched', () => {
-  const messages = [{
-    id: 'm4',
-    role: 'user',
-    content: [{ type: 'text', text: '--- # voice' }],
-    source: { kind: 'user' },
-  }]
-
-  // The contract drops empty blocks, so a bare marker carries no transcript to
-  // announce; the message is passed through exactly as the channel wrote it.
-  assert.equal(annotateVoiceMessages(messages), null)
+  assert.match(notice.content[0].text, /пришёл голосом/)
 })
 
 test('install registers the listener globally and the reply contract', async () => {
@@ -127,13 +127,14 @@ test('the listener rewrites an enter decision and passes anything else through',
   const messages = [{
     id: 'm5',
     role: 'user',
-    content: [{ type: 'text', text: '--- # voice\nвключи свет' }],
-    source: { kind: 'user' },
+    content: [{ type: 'text', text: 'включи свет' }],
+    source: { kind: 'dsh-nodes', voice: true },
   }]
 
   const entered = await listener({ agent: {} }, async () => ({ kind: 'enter', messages }))
   assert.equal(entered.kind, 'enter')
   assert.equal(entered.messages.length, 2)
+  assert.equal(entered.messages[0], messages[0], 'the spoken message itself is not rewritten')
 
   const skipped = { kind: 'skip' }
   assert.equal(await listener({ agent: {} }, async () => skipped), skipped)
@@ -144,6 +145,8 @@ test('a broken message does not cost the turn', async () => {
   install(host)
   const { listener } = preStep(host)
 
+  // The plugin reads the source and nothing else, so a message whose text cannot even be
+  // built is a message it leaves alone — the decision goes through as the loop made it.
   const broken = {
     id: 'm6',
     role: 'user',
@@ -156,7 +159,7 @@ test('a broken message does not cost the turn', async () => {
   assert.equal(result, decision)
 })
 
-test('the notice names only the facts the marker carried', () => {
+test('the notice names only the facts it was given', () => {
   assert.match(voiceNotice(null).content[0].text, /пришёл голосом\./)
   const withFacts = voiceNotice({ options: { device: 'pixel', speed: '1.2' } }).content[0].text
   assert.match(withFacts, /устройство: pixel/)

@@ -1286,9 +1286,10 @@ export function createVoiceLoop ({
     }
     const { speak, screen } = splitReply(text)
     const spoken = speak.trim()
-    // What to show and what to say are two different things: the screen may want the `# screen`
-    // block, while the voice must say exactly what the model wrote for saying. Handing the screen
-    // text to a speech engine was how a command dump got read aloud instead of the answer.
+    // What to show and what to say are two different things: the screen gets the part after the
+    // second rule, while the voice must say exactly what the model wrote under the mark. Handing
+    // the screen text to a speech engine was how a command dump got read aloud instead of the
+    // answer.
     const forScreen = screen?.trim() ? screen : spoken
     target.trace?.mark('split', { speakChars: spoken.length, textChars: forScreen.length })
     if (!spoken && !forScreen) {

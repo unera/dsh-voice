@@ -24,6 +24,13 @@ import {
  */
 const RUN = 'run-test'
 
+/**
+ * An answer in the spoken-reply document: the short part under the speaker sign, then the
+ * part the screen shows. This is what the model is asked to write, so it is what the
+ * fixtures below feed the loop when the answer has to be heard.
+ */
+const spokenAnswer = (say, rest) => ['---', `🔊${say}`, '---', rest].join('\n')
+
 /** A short WAV with real silence in it: ffmpeg has to be able to encode it. */
 function wavBytes (seconds = 0.2, sampleRate = 16000) {
   const frames = Math.round(seconds * sampleRate)
@@ -138,7 +145,7 @@ test('a successful exchange records, transcribes, delivers and speaks the spoken
   await loop.observeSessionEvent({ id: 'session-1' }, { type: 'turn/start', data: { turn: 1 } })
   await loop.observeSessionEvent({ id: 'session-1' }, {
     type: 'assistant/message',
-    data: { turn: 1, message: { content: [{ type: 'text', text: '--- # say\nСвет включил.\n--- # screen\nДатчик сработал.' }] } },
+    data: { turn: 1, message: { content: [{ type: 'text', text: spokenAnswer('Свет включил.', 'Датчик сработал.') }] } },
   })
   await loop.observeSessionEvent({ id: 'session-1' }, { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } })
 
@@ -290,7 +297,7 @@ test('an answer to the previous question is not spoken for a new take', async (t
   await loop.observeSessionEvent({ id: 'session-new' }, { type: 'turn/start', data: { turn: 8 } })
   await loop.observeSessionEvent({ id: 'session-new' }, {
     type: 'assistant/message',
-    data: { message: { content: [{ type: 'text', text: '--- # say\nответ' }] } },
+    data: { message: { content: [{ type: 'text', text: 'ответ' }] } },
   })
   await loop.observeSessionEvent({ id: 'session-new' }, { type: 'turn/end', data: { turn: 8, reason: 'completed' } })
 
@@ -386,7 +393,7 @@ test('one exchange writes every stage it reached and exactly one closing line', 
   await loop.observeSessionEvent({ id: 'session-trace' }, { type: 'turn/start', data: { turn: 1 } })
   await loop.observeSessionEvent({ id: 'session-trace' }, {
     type: 'assistant/message',
-    data: { turn: 1, message: { content: [{ type: 'text', text: '--- # say\nготово' }] } },
+    data: { turn: 1, message: { content: [{ type: 'text', text: 'готово' }] } },
   })
   await loop.observeSessionEvent({ id: 'session-trace' }, { type: 'turn/end', data: { turn: 1, reason: 'completed' } })
 
@@ -435,7 +442,7 @@ test('an exchange without client times has no record or upload segment', async (
   await loop.observeSessionEvent({ id: 'session-plain' }, { type: 'turn/start', data: { turn: 1 } })
   await loop.observeSessionEvent({ id: 'session-plain' }, {
     type: 'assistant/message',
-    data: { turn: 1, message: { content: [{ type: 'text', text: '--- # screen\nтолько текст' }] } },
+    data: { turn: 1, message: { content: [{ type: 'text', text: 'только текст' }] } },
   })
   await loop.observeSessionEvent({ id: 'session-plain' }, { type: 'turn/end', data: { turn: 1, reason: 'completed' } })
   const done = lines.find((line) => line.includes(' done '))
@@ -467,7 +474,7 @@ test('an empty transcript closes the exchange with reason=empty', async (t) => {
 })
 
 /** Drive a full exchange by event: upload, a completed turn with one answer. */
-async function drive (loop, { id, dir, synth, answer = '--- # say\nготово' }) {
+async function drive (loop, { id, dir, synth, answer = 'готово' }) {
   const take = uploadPath(dir, `${id}.wav`)
   const outcome = await loop.handleUpload({ node: 19, nodeName: 'A059P', id, path: take, synth })
   await loop.observeSessionEvent({ id: outcome.session }, { type: 'turn/start', data: { turn: 1 } })
@@ -633,7 +640,7 @@ test('the transcript reaches the screen with the exchange id and role user', asy
   assert.deepEqual(chats[0].data, { role: 'user', text: 'привет', id: 'chat-1' })
 })
 
-test('the answer reaches the screen: # screen when present, # say when not', async (t) => {
+test('the answer reaches the screen: the rest of the document when present, the spoken text when not', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-voice-chat-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const nodes = stubNodes({ 'voice.chat': { status: 'ok' }, 'voice.say': { status: 'ok' } })
@@ -643,19 +650,23 @@ test('the answer reaches the screen: # screen when present, # say when not', asy
     id: 'screen-1',
     dir,
     synth: 'device',
-    answer: '--- # say\nСвет включил.\n--- # screen\nДатчик: 21:14, лампа горела 40 минут.',
+    answer: spokenAnswer('Свет включил.', 'Датчик: 21:14, лампа горела 40 минут.'),
   })
   const assistant = nodes.calls.filter((call) => call.method === 'chat' && call.data.role === 'assistant')
   assert.equal(assistant.length, 1)
   assert.equal(assistant[0].data.text, 'Датчик: 21:14, лампа горела 40 минут.')
+  assert.equal(assistant[0].data.speak, 'Свет включил.')
   assert.equal(assistant[0].data.id, 'screen-1')
 
+  // An answer that is not a document has no separate screen part: the screen is given the
+  // same text the voice reads, rather than an empty line.
   const second = stubNodes({ 'voice.chat': { status: 'ok' }, 'voice.say': { status: 'ok' } })
   const loop2 = bareLoop({ dir, nodes: second, synthService: null })
-  await drive(loop2, { id: 'noscreen-1', dir, synth: 'device', answer: '--- # say\nТолько голос.' })
+  await drive(loop2, { id: 'noscreen-1', dir, synth: 'device', answer: 'Только голос.' })
   const only = second.calls.filter((call) => call.method === 'chat' && call.data.role === 'assistant')
   assert.equal(only.length, 1)
   assert.equal(only[0].data.text, 'Только голос.')
+  assert.equal(only[0].data.speak, 'Только голос.')
 })
 
 test('a failing screen push does not break the exchange or the speech', async (t) => {
@@ -708,7 +719,7 @@ test('the cadence counts tool calls from one and starts over on a new exchange',
   await loop.observeSessionEvent({ id: first.session }, toolCalls('bash', 'web_search', 'nodes_call'))
   await loop.observeSessionEvent({ id: first.session }, {
     type: 'assistant/message',
-    data: { turn: 1, message: { content: [{ type: 'text', text: '--- # say\nготово' }] } },
+    data: { turn: 1, message: { content: [{ type: 'text', text: 'готово' }] } },
   })
   await loop.observeSessionEvent({ id: first.session }, { type: 'turn/end', data: { turn: 1, reason: 'completed' } })
 
@@ -840,7 +851,7 @@ test('the configured language is what the recognizer is asked for', async (t) =>
   await loop.observeSessionEvent({ id: outcome.session }, { type: 'turn/start', data: { turn: 1 } })
   await loop.observeSessionEvent({ id: outcome.session }, {
     type: 'assistant/message',
-    data: { turn: 1, message: { content: [{ type: 'text', text: '--- # say\nготово' }] } },
+    data: { turn: 1, message: { content: [{ type: 'text', text: 'готово' }] } },
   })
   await loop.observeSessionEvent({ id: outcome.session }, { type: 'turn/end', data: { turn: 1, reason: 'completed' } })
   assert.deepEqual(asked, ['ru'])
@@ -895,7 +906,7 @@ test('the message carries what to show and, separately, what to say', async (t) 
     id: 'split-1',
     dir,
     synth: 'device',
-    answer: '--- # say\nСвет включил.\n--- # screen\nbash: 3 files changed, 12 insertions',
+    answer: spokenAnswer('Свет включил.', 'bash: 3 files changed, 12 insertions'),
   })
   const answered = nodes.calls.filter((call) => call.method === 'chat' && call.data.role === 'assistant')
   assert.equal(answered.length, 1)
@@ -908,17 +919,23 @@ test('the message carries what to show and, separately, what to say', async (t) 
   assert.match(stage, /textChars=36/)
 })
 
-test('an empty # say means the answer is shown but not spoken', async (t) => {
+test('two rules without the speaker sign are shown and spoken as written, not split', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-voice-split-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const nodes = stubNodes({ 'voice.chat': { status: 'ok' } })
   const loop = bareLoop({ dir, nodes, synthService: null })
 
-  await drive(loop, { id: 'silent-say', dir, synth: 'device', answer: '--- # screen\nТолько текст на экране.' })
+  // The old format could ask for the screen alone with an empty spoken part. The document
+  // cannot: both parts must carry something, and without the sign nothing is speech at all.
+  // So the answer travels whole — nothing is dropped from the screen and none of it is
+  // silently left unspoken.
+  const answer = '---\n\nТолько текст на экране.\n\n---\n\nи ещё строка'
+  await drive(loop, { id: 'no-mark', dir, synth: 'device', answer })
   const answered = nodes.calls.filter((call) => call.method === 'chat' && call.data.role === 'assistant')
   assert.equal(answered.length, 1, 'the screen still gets its line')
-  assert.equal(answered[0].data.text, 'Только текст на экране.')
-  assert.equal(answered[0].data.say, false, 'the line is shown, nothing is said')
+  assert.equal(answered[0].data.text, answer)
+  assert.equal(answered[0].data.speak, answer, 'without the sign the answer is read as written')
+  assert.equal(answered[0].data.say, true)
 })
 
 test('host audio is synthesized from speak, not from the screen text', async (t) => {
@@ -948,7 +965,7 @@ test('host audio is synthesized from speak, not from the screen text', async (t)
     id: 'tts-split',
     dir,
     synth: 'host',
-    answer: '--- # say\nТри магазина дороже.\n--- # screen\n| магазин | цена |\n| a | 100 |',
+    answer: spokenAnswer('Три магазина дороже.', '| магазин | цена |\n| a | 100 |'),
   })
   assert.deepEqual(spoken, ['Три магазина дороже.'], 'the engine reads the spoken part only')
   const answers = nodes.calls.filter((call) => call.method === 'answer')
@@ -984,7 +1001,7 @@ test('a new-session event drops the binding, so the next take starts a new conve
   await loop.observeSessionEvent({ id: first.session }, { type: 'turn/start', data: { turn: 1 } })
   await loop.observeSessionEvent({ id: first.session }, {
     type: 'assistant/message',
-    data: { turn: 1, message: { content: [{ type: 'text', text: '--- # say\nответ' }] } },
+    data: { turn: 1, message: { content: [{ type: 'text', text: 'ответ' }] } },
   })
   await loop.observeSessionEvent({ id: first.session }, { type: 'turn/end', data: { turn: 1, reason: 'completed' } })
 
@@ -1030,7 +1047,7 @@ test('a reset during a running exchange drops that exchange at once', async (t) 
   // dropped here instead of being spoken into a conversation nobody is looking at.
   await loop.observeSessionEvent({ id: first.session }, {
     type: 'assistant/message',
-    data: { turn: 1, message: { content: [{ type: 'text', text: '--- # say\nответ' }] } },
+    data: { turn: 1, message: { content: [{ type: 'text', text: 'ответ' }] } },
   })
   await loop.observeSessionEvent({ id: first.session }, { type: 'turn/end', data: { turn: 1, reason: 'completed' } })
   assert.equal(nodes.calls.filter((call) => call.method === 'chat' && call.data.role === 'assistant').length, 0,

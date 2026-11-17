@@ -9,7 +9,7 @@ Five things live here, and the package ships all of them:
 
 | part | what it does |
 |---|---|
-| the marker | `--- # voice` in, `--- # say`/`--- # screen` out, read by `splitReply()` |
+| the voice notice | a channel sets `source.voice` on a spoken message; `agent/pre-step` puts a note beside it and leaves the words alone |
 | the loop | record → transcribe → deliver → watch the turn → answer the device |
 | the prompt section | how a spoken answer is written, and what it may not contain |
 | the trace | one log line per stage of every exchange, one closing line with the reason |
@@ -143,7 +143,7 @@ language here, and nothing to translate.
 
 ### The protocol
 
-An answer that wants to be heard is written as two markers and one signature:
+An answer that wants to be heard is written as two rules and one signature:
 
 ```text
 ---
@@ -170,12 +170,14 @@ looks like: without `🔊` nothing is synthesized, and the log says `no-mark`.
 | rule | what the plugin does |
 |---|---|
 | the answer is the documented document | the first part is synthesized and the OGG is declared on the turn |
-| the answer is anything else — no markers, no `🔊`, one marker, a third `---`, an empty part, a `---` with a trailing space | the message is passed through **as is**: no audio, no change |
+| the answer is anything else — no rules, no `🔊`, one rule, a third `---`, an empty part, a `---` with a trailing space | the message is passed through **as is**: no audio, no change |
 | the first part is longer than `maxChars` **characters** | the same: as is, no audio, and the log says `too-long` |
 | otherwise | the first part goes to the synthesizer and the OGG is attached |
 
-Nothing is guessed. `--- ` with a trailing space, `----`, `--- # say`, a word above
-the first marker: each is a deviation, and a deviation means silence. The length is
+Nothing is guessed. `--- ` with a trailing space, `----`, a word above the first
+rule: each is a deviation, and a deviation means silence. The older `--- # say` /
+`--- # screen` / `--- # voice` markers are gone — they were a second format for the
+same thing, and a model handed two formats answers in whichever it read last. The length is
 counted in characters (`[...text].length`), so a Cyrillic letter and an emoji count
 as one each — a 600-character Russian answer is 1200 bytes and still fits.
 
@@ -228,14 +230,17 @@ this page itself, it also tells the settings service so
 (`ctx.settings.configure({ auto: false }, ctx.fiber)`): a schema-generated form
 next to the card would be a second, poorer copy of the same two fields.
 
-### Two reply formats, two transports
+### One format, two transports
 
-The formats do not fight, because they answer different questions:
+There used to be two reply formats, one for the phone's voice chat and one for a voice note in a
+text chat. They answered the same question — what is spoken and what is read — and a model given
+both answered in whichever it had read last. Now there is one document, and the transport decides
+only where the sound goes:
 
-| question | format | who speaks |
+| who speaks | how | what the person gets |
 |---|---|---|
-| a request arrived by voice, the phone should answer aloud | `--- # say` / `--- # screen` | the device, or the host for `synth=host` |
-| a text answer should arrive as a voice note in the chat | `---` / `🔊` / `---` | the host, and the file is the message |
+| the device, or the host when `synth=host` | the loop splits the answer and sends `voice.answer` | one chat message carrying the line and the speech |
+| the host, for a text chat | the reply is synthesized and attached to the turn | a voice note next to the answer |
 
 The first section belongs to the loop and is registered always; the second one is
 contributed while `prompt` is on, which is the default. `mute` does not remove it:

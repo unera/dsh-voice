@@ -2,13 +2,14 @@
 //
 // Two things live here, and neither of them synthesizes or sends anything:
 //
-// 1. an input marker. A channel that received speech writes its transcript as a
-//    `--- # voice` block into the prompt text (the prompt RPC cannot carry a
-//    message source), or — when the message is assembled in-process, as the
-//    Android node does — sets `source.voice = true`. `agent/pre-step` is the one
-//    point where the claimed messages are known and nothing is committed yet:
-//    the service block is lifted out of the text there and recorded as its own
-//    plugin-sourced context message beside the user's words.
+// 1. a voice notice. A channel that received speech sets `source.voice = true` on
+//    the message it assembles, and `agent/pre-step` — the one point where the claimed
+//    messages are known and nothing is committed yet — records a plugin-sourced note
+//    beside the user's words saying that this turn is spoken. The text itself carries
+//    no marker: there used to be a `--- # voice` block for channels that could not set
+//    a source, and it is gone, because a format written into the text is read back out
+//    of the text, quotes included.
+// 2. the reply contract: one prompt section, one format — the `🔊` document.
 // 2. the reply contract: a prompt section that says how a spoken answer is
 //    written and what it may not contain.
 //
@@ -18,7 +19,6 @@ import { randomUUID } from 'node:crypto'
 
 import { join } from 'node:path'
 
-import { readVoiceMarkup } from './markup.mjs'
 import { createVoiceLoop } from './loop.mjs'
 import { installReply } from './reply.mjs'
 import { BASE_PATH, registerVoiceRoutes, voiceState } from './routes.mjs'
@@ -41,7 +41,7 @@ const PLUGIN = 'dsh-voice'
  */
 const REPLY_CONTRACT = `## Голосовые ответы
 
-Запрос может прийти голосом: тогда в контексте есть пометка «пришло голосом» либо сообщение помечено служебным блоком \`--- # voice\`. Такой ответ произносят вслух, и формат у него тот же, что у любого озвучиваемого ответа — см. раздел выше.
+Запрос может прийти голосом: тогда рядом с сообщением стоит пометка «пришло голосом». Такой ответ произносят вслух, и формат у него тот же, что у любого озвучиваемого ответа — см. раздел выше.
 
 - первая часть документа звучит: коротко, живой речью, без markdown, таблиц, кода и ссылок; список проговаривай словами («во-первых…», «во-вторых…»);
 - вторая часть — то, что нужно показать, а не сказать: детали, цифры, код, таблицы;
@@ -54,7 +54,8 @@ const REPLY_CONTRACT = `## Голосовые ответы
 /**
  * Build the context message that tells the model how this turn arrived.
  *
- * @param voice - `{options}` read from the marker, or `null` for the metadata path.
+ * @param voice - `{options}`; empty today, kept because the notice names a device and a tempo
+ *   when a channel learns to report them.
  * @returns one user-role message sourced to this plugin.
  */
 export function voiceNotice (voice) {
@@ -75,33 +76,12 @@ export function voiceNotice (voice) {
   }
 }
 
-/** The text of a message, joined from its text parts. */
-function messageText (message) {
-  const content = Array.isArray(message?.content) ? message.content : []
-  return content
-    .filter((part) => part?.type === 'text' && typeof part.text === 'string')
-    .map((part) => part.text)
-    .join('\n')
-}
+
 
 /**
- * Replace the text parts of a message with one cleaned body, keeping every
- * non-text part (images, files) in place and in order.
+ * Put a notice beside every message the channel marked as spoken.
  *
- * @param message - the original user message.
- * @param text - the user's own words, marker removed.
- * @returns a new message; the original is left untouched.
- */
-function withCleanText (message, text) {
-  const content = Array.isArray(message.content) ? message.content : []
-  const attachments = content.filter((part) => part?.type !== 'text')
-  const cleaned = text.trim() ? [{ type: 'text', text: text.trim() }, ...attachments] : attachments
-  return { ...message, content: cleaned }
-}
-
-/**
- * Rewrite one step's messages: lift voice markers out of user messages and put
- * a notice in their place.
+ * The user's own text is left exactly as written: there is no marker to lift out of it.
  *
  * Exported for tests and for a host that owns the step loop itself; the plugin
  * calls it from its `agent/pre-step` listener.
@@ -118,25 +98,17 @@ export function annotateVoiceMessages (messages) {
       rewritten.push(message)
       continue
     }
-    const marked = message.source?.voice === true
-    const text = messageText(message)
-    // `anchored`: only a marker at the top of the message makes it a voice message. A quoted
-    // reply carries the words of an earlier answer, and that answer may well have explained the
-    // marker — treating it as speech turned ordinary text into a spoken turn.
-    //
-    // The assumption this rests on: a channel that has speech to give writes its block first.
-    // Every channel in the tree does exactly that, and the Android node does not write a marker
-    // at all (it sets `source.voice`). A future channel that prefixes its block would have its
-    // message read as plain text — silently, which is the failure to watch for if one appears.
-    const read = marked ? { text, voice: { options: {} } } : readVoiceMarkup(text, { anchored: true })
-    if (!read.voice) {
+    // One way to say "this was spoken": the channel sets it on the message it builds. The
+    // marker-in-the-text path is gone, so nothing has to be lifted out of what the person wrote
+    // — and nothing of theirs can be mistaken for the format.
+    if (message.source?.voice !== true) {
       rewritten.push(message)
       continue
     }
     changed = true
-    // The marker itself is never user text: it is lifted out, and the notice
-    // says what the model would otherwise have had to infer from the wrapper.
-    rewritten.push(withCleanText(message, read.text), voiceNotice(read.voice))
+    // The person's own message stays exactly as the channel built it — attachments, text and
+    // all — and the notice goes beside it. A notice alone would drop the words being answered.
+    rewritten.push(message, voiceNotice({ options: {} }))
   }
   return changed ? rewritten : null
 }

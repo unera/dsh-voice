@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.0] - 2026-11-17
+### Removed
+- **The `--- # say` / `--- # screen` / `--- # voice` markers are gone.** They were a second format
+  for the same thing, and a model handed two formats answers in whichever it read last — which is
+  why a spoken turn kept arriving in the abandoned shape, and how a quoted answer explaining the
+  format turned plain text into a spoken turn. `markup.mjs` now holds one function over one
+  document: two rules, the `🔊` mark, and the rest. `readVoiceMarkup()`, `splitVoiceMarkers()`,
+  `parseMarkerOptions()` and the glued-marker recovery are deleted; a voice turn is recognised by
+  `source.voice` on the message, never by the text, so nothing a person writes can be mistaken for
+  the format.
+### Changed
+- The prompt section no longer mentions the marker: it says the notice beside the message is what
+  marks a spoken turn.
+
 ## [0.7.9] - 2026-11-17
 ### Fixed
 - **A marker glued to quoted text is not a marker either.** 0.7.8 refused a quoted marker only when
