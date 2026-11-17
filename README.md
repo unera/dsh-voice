@@ -254,8 +254,8 @@ carries the speech, and the device queues it itself.
 
 ```
 voice.chat     {role: "user",      text: "<transcript>",         id: "<exchange id>"}
-voice.chat     {role: "assistant", text: "<# screen or # say>",  id: "<exchange id>",
-                speak: "<the # say part>", say: true|false,
+voice.chat     {role: "assistant", text: "<what to read>",      id: "<exchange id>",
+                speak: "<what to say>", say: true|false,
                 who?: {name: "Кеша", icon: "🦜"}}
 voice.answer   {id, text, speak, who, seconds, path}               ← only for synth=host
 voice.activity {n, name, id}
@@ -265,7 +265,8 @@ voice.activity {n, name, id}
 absent when that plugin is not installed or nobody is assigned, and never set on the person's own
 line.
 
-`text` is what to show, `speak` is what to say: the screen may want the `# screen` block while the
+`text` is what to show, `speak` is what to say: the screen wants the part below the second rule
+while the
 voice must say exactly the `# say` part. Reading the screen text aloud was how a command dump got
 spoken instead of the answer. `say: true` means "the device engine should read this"; it is `false`
 on the host path (the speech travels separately) and when `# say` is empty.
