@@ -412,7 +412,9 @@ async function speakClosingTurn ({ agent, turn, signal }, settings, { ctx, log }
     service: engine,
     session,
     turn,
-    // Rule 4: the first part is spoken as written; synthesis cleans nothing.
+    // The spoken part is cleaned before it is synthesized (`speechText`): a table or a code
+    // block under the mark would otherwise be read out as punctuation, and markdown symbols
+    // would be spoken as symbols.
     text: spoken,
     cacheDir,
     speed,

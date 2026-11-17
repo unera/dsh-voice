@@ -47,8 +47,16 @@ async function durationOf (path) {
   }
 }
 
-/** How long the device may take to acknowledge `voice.answer` before the exchange gives up. */
-const ANSWER_DEADLINE_MS = 20_000
+/**
+ * How long the device may take to acknowledge `voice.answer` before the exchange gives up.
+ *
+ * The wait has to end — an unanswered command used to hold the node until the end of time — but
+ * it must not be shorter than a slow device needs to download the OGG: the file is removed when
+ * the wait is over, in the same `finally` that clears the `AUDIO_TTL_MS` guard, so this deadline
+ * is the whole life of the answer file. Twenty seconds was enough for a good network and tight
+ * for a bad one; a minute leaves room for a phone on 2G without holding the node long.
+ */
+const ANSWER_DEADLINE_MS = 60_000
 
 /** Returned by {@link withDeadline} when the wait ran out. */
 export const DEADLINE = Symbol('deadline')

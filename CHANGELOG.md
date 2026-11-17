@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.6] - 2026-11-17
+### Changed
+- The answer deadline is a minute, not twenty seconds. The file is deleted when the wait ends, so
+  the deadline is also the whole life of the answer: twenty seconds was enough on a good network
+  and tight on a bad one.
+
 ## [0.7.5] - 2026-11-17
 ### Changed
 - **A spoken turn answers in the same document as every other reply.** The voice contour used to
