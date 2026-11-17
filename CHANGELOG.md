@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.7] - 2026-11-17
+### Fixed
+- **A quoted answer is not a voice message.** A reply that quotes an earlier answer carries that
+  answer's words, and an answer that explained the voice format contains the line `--- # voice` —
+  which `readVoiceMarkup()` found anywhere in the text. Plain text then arrived as a spoken turn.
+  The marker now counts only at the top of the message (`{ anchored: true }`, used by the
+  pre-step); the reply splitter keeps the permissive reading it needs.
+
 ## [0.7.6] - 2026-11-17
 ### Changed
 - The answer deadline is a minute, not twenty seconds. The file is deleted when the wait ends, so

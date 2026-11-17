@@ -133,3 +133,22 @@ test('the older say and screen markers still parse', async () => {
   assert.equal(split.speak, 'Свет включил.')
   assert.equal(split.screen, 'Датчик сработал.')
 })
+
+test('a marker inside a quotation does not make the message a voice one', async () => {
+  const { readVoiceMarkup } = await import('../markup.mjs')
+  // The quoted answer explained the format, so it carries `--- # voice` on its own line.
+  // A person replies by quoting it and writes plain text — that is not a spoken message.
+  const quoted = ['> ## Голосовые ответы', '> ', '> --- # voice', '> включи свет', '', 'обычный текст'].join('\n')
+  assert.equal(readVoiceMarkup(quoted, { anchored: true }).voice, null)
+  // The channel writes its block at the very top, and that is still a voice message.
+  const top = ['--- # voice device=pixel', 'включи свет'].join('\n')
+  const read = readVoiceMarkup(top, { anchored: true })
+  assert.deepEqual(read.voice, { options: { device: 'pixel' } })
+  assert.equal(read.text, 'включи свет')
+})
+
+test('without anchoring the marker is found anywhere, as the reply splitter needs', async () => {
+  const { readVoiceMarkup } = await import('../markup.mjs')
+  const later = ['вступление', '--- # voice', 'текст'].join('\n')
+  assert.notEqual(readVoiceMarkup(later).voice, null)
+})

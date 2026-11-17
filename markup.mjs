@@ -201,9 +201,14 @@ export function splitReply(text) {
  * @param text - the message body as the channel wrote it.
  * @returns `{ text, voice }`: the user's own words, and how the message was spoken.
  */
-export function readVoiceMarkup(text) {
+export function readVoiceMarkup(text, { anchored = false } = {}) {
   const { blocks, plain } = splitVoiceMarkers(text)
-  const voice = blocks.find((block) => block.kind === 'voice')
+  // A channel writes its block at the top of the message. A marker further down is somebody's
+  // text — most often a quotation of an earlier answer that explained the format, which is how
+  // a plain text message came to be treated as a voice one. `anchored` asks for that stricter
+  // reading; the reply splitter, which parses what the model wrote, stays permissive.
+  const voice = blocks.find((block, index) => block.kind === 'voice'
+    && (!anchored || (index === 0 && plain.trim() === '')))
   if (!voice) return { text: typeof text === 'string' ? text : '', voice: null }
   // Everything that is not the voice block belongs to the user as well: a
   // channel may append its own blocks after the transcript.

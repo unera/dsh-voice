@@ -120,7 +120,10 @@ export function annotateVoiceMessages (messages) {
     }
     const marked = message.source?.voice === true
     const text = messageText(message)
-    const read = marked ? { text, voice: { options: {} } } : readVoiceMarkup(text)
+    // `anchored`: only a marker at the top of the message makes it a voice message. A quoted
+    // reply carries the words of an earlier answer, and that answer may well have explained the
+    // marker — treating it as speech turned ordinary text into a spoken turn.
+    const read = marked ? { text, voice: { options: {} } } : readVoiceMarkup(text, { anchored: true })
     if (!read.voice) {
       rewritten.push(message)
       continue
