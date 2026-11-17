@@ -265,11 +265,10 @@ voice.activity {n, name, id}
 absent when that plugin is not installed or nobody is assigned, and never set on the person's own
 line.
 
-`text` is what to show, `speak` is what to say: the screen wants the part below the second rule
-while the
-voice must say exactly the `# say` part. Reading the screen text aloud was how a command dump got
-spoken instead of the answer. `say: true` means "the device engine should read this"; it is `false`
-on the host path (the speech travels separately) and when `# say` is empty.
+`text` is what to show, `speak` is what to say: the screen wants the part below the second rule,
+the voice must say exactly what stands under the mark. Reading the screen text aloud was how a
+command dump got spoken instead of the answer. `say: true` means "the device engine should read
+this"; it is `false` on the host path, where the speech travels separately.
 
 `synth=host` sends one command that carries both halves: `voice.answer {id, text, speak, who,
 seconds, path}`. The device downloads the OGG by that command's own `seq` — a chat message closes
@@ -427,8 +426,9 @@ with `{"voice":{"want":"record"}}`, no text, no session) and the host does the a
 5. an empty transcript is answered out loud (`voice.say`) and never reaches a session;
 6. otherwise the text goes into the session as a user message with `source: {kind: 'dsh-nodes', voice: true}`;
 7. the turn is watched: on a completed turn the last assistant text is cut with `splitReply`,
-   the `# screen` part (or `# say` when there is none) goes to `voice.chat`, and — on
-   `synth=host` — the `# say` part also becomes an OGG that `voice.answer` carries.
+   the part below the second rule (or the whole text when there is no document) goes to
+   `voice.chat`, and — on `synth=host` — the part under the mark also becomes an OGG that
+   `voice.answer` carries.
 
 Every refusal on this way ends in a sentence the person hears, not in a log line: a
 timeout, a permission denial, a cancelled take, a `status: ok` without a path, a rejected
