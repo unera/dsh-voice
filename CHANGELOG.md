@@ -5,6 +5,13 @@ All notable changes to this package are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.4] - 2026-11-17
+### Fixed
+- The length of the produced file is measured in its own `encoded` stage. 0.7.2 put the
+  measurement on the `synthesized` line, which runs before the conversion — the file did not
+  exist yet, `ffprobe` failed, and the field was dropped as empty. The tempo itself was already
+  reported there and shows the fix from 0.7.2: `tempo=1.45` on a card that says 1.45.
+
 ## [0.7.3] - 2026-11-17
 ### Changed
 - **"New session" acts at once instead of waiting for the node to go idle.** The loop used to

@@ -1492,19 +1492,19 @@ export function createVoiceLoop ({
         writeFileSync(wavPath, speech.audio)
         // The tempo applied to the file and the length it actually has: a settings card that
         // says 1.45 and a file that plays at 1.0 is invisible without these two numbers.
-        // The tempo and the length of the file as it is on disk, next to the length the
-        // provider reported: three numbers that tell a tempo problem from a wrong estimate.
-        trace?.mark('synthesized', {
-          seconds: audioSeconds,
-          tempo: tempo(),
-          fileSeconds: await durationOf(audioPath),
-        })
+        // The tempo applied and the length the provider reported. The length of the file
+        // itself is measured after the conversion — see `encoded` — because at this point the
+        // file does not exist yet.
+        trace?.mark('synthesized', { seconds: audioSeconds, tempo: tempo() })
         audioPath = join(answersDir, `${id ?? Date.now()}.ogg`)
         try {
           await toVoiceNote(wavPath, audioPath, tempo(), { signal: new AbortController().signal })
         } finally {
           cleanup([wavPath])
         }
+        // What the listener will actually get: the length on disk next to the provider's claim.
+        // Two numbers that differ tell a tempo problem from a wrong estimate.
+        trace?.mark('encoded', { fileSeconds: await durationOf(audioPath) })
       } catch (error) {
         // The device engine is always there; a broken synthesizer costs the voice, not the answer.
         log.warn?.('[dsh-voice] synthesis failed, the device will speak:', error?.message ?? error)

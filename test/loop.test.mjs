@@ -394,7 +394,7 @@ test('one exchange writes every stage it reached and exactly one closing line', 
   // The two screen pushes are side commands: they may land between any two stages, so the
   // assertion is on the backbone plus their presence, not on one brittle total order.
   assert.deepEqual(stages.filter((stage) => !stage.startsWith('chat-')),
-    ['received', 'stt-request', 'transcribed', 'delivered', 'turn-start', 'turn-end', 'split', 'synthesized', 'answered'])
+    ['received', 'stt-request', 'transcribed', 'delivered', 'turn-start', 'turn-end', 'split', 'synthesized', 'encoded', 'answered'])
   assert.ok(stages.includes('chat-user'), 'the transcript reaches the screen')
   // On the host path the answer is one command that carries both halves: no separate chat line.
   assert.ok(stages.includes('answered'), 'the answer command was sent')
