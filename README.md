@@ -438,9 +438,6 @@ cannot be created, and a missing recognizer each have their own words and their 
 
 ## The format
 
-A channel that received speech writes its transcript as a service block, because
-the prompt RPC cannot carry a message source:
-
 A message assembled in-process (the Android node) needs nothing in its text: it sets
 `source.voice = true` on the message it delivers, and that is the only thing read. The
 older `--- # voice` block for channels that could not set a source is gone — a format
@@ -477,10 +474,9 @@ original decision unchanged.
 ## Use the parser without the plugin
 
 ```js
-import { readVoiceMarkup, splitReply } from '@dr-co/dsh-voice/markup'
+import { splitReply } from '@dr-co/dsh-voice/markup'
 
-const { text, voice } = readVoiceMarkup(incoming) // user words, or voice: null
-const { speak, screen } = splitReply(answer)      // what to say, what to show
+const { speak, screen } = splitReply(answer) // what to say, what to show
 ```
 
 ## Test

@@ -10,11 +10,9 @@
 //    a source, and it is gone, because a format written into the text is read back out
 //    of the text, quotes included.
 // 2. the reply contract: one prompt section, one format — the `🔊` document.
-// 2. the reply contract: a prompt section that says how a spoken answer is
-//    written and what it may not contain.
 //
 // What the answer is later done with — synthesized, attached, played — belongs
-// to the layer above, which reads the same markup through `splitReply`.
+// to the layer above, which reads the same document through `splitReply`.
 import { randomUUID } from 'node:crypto'
 
 import { join } from 'node:path'
