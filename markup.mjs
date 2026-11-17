@@ -92,7 +92,11 @@ export function splitVoiceMarkers(text) {
     let line = raw
     if (!inFence) {
       const glued = /^(.+?)(---[ \t]*#[ \t]*[a-z]+\b.*)$/i.exec(raw)
-      if (glued && !MARKER_LINE.test(raw)) {
+      // A quotation is not a glued marker: `> --- # voice` is somebody's quoted text, not the
+      // channel's block. Without this, a reply that quotes an answer explaining the format
+      // carried the marker and the whole message became a spoken turn.
+      const quoted = glued && /^[>\s]*$/.test(glued[1])
+      if (glued && !quoted && !MARKER_LINE.test(raw)) {
         plainLines.push(glued[1])
         line = glued[2]
       }
@@ -207,8 +211,14 @@ export function readVoiceMarkup(text, { anchored = false } = {}) {
   // text — most often a quotation of an earlier answer that explained the format, which is how
   // a plain text message came to be treated as a voice one. `anchored` asks for that stricter
   // reading; the reply splitter, which parses what the model wrote, stays permissive.
+  // A quotation may precede the block: the channel writes its marker after whatever the client
+  // put on top, and a quoted message is markup (`>` lines), not the person's own words. What
+  // anchoring rules out is text of their own before the marker, which is what a pasted quote of
+  // an answer explaining the format looks like.
+  const lead = plain.split('\n').filter((line) => line.trim() !== '')
+  const quotedOnly = lead.every((line) => line.trim().startsWith('>'))
   const voice = blocks.find((block, index) => block.kind === 'voice'
-    && (!anchored || (index === 0 && plain.trim() === '')))
+    && (!anchored || (index === 0 && quotedOnly)))
   if (!voice) return { text: typeof text === 'string' ? text : '', voice: null }
   // Everything that is not the voice block belongs to the user as well: a
   // channel may append its own blocks after the transcript.

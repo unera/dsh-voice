@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.8] - 2026-11-17
+### Fixed
+- **A quotation before the block no longer hides it.** Anchoring the marker at the top (0.7.7) was
+  too strict: a client that puts a quoted message above the channel's own block — `>` lines, then
+  the marker — would have had its speech read as plain text. A leading quotation is markup, not
+  words, so it is now allowed; what is still refused is the same marker *inside* a quotation,
+  because the glued-marker recovery used to pull `> --- # voice` out of the quote and treat the
+  quoted example as a real block.
+
 ## [0.7.7] - 2026-11-17
 ### Fixed
 - **A quoted answer is not a voice message.** A reply that quotes an earlier answer carries that

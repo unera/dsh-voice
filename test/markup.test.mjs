@@ -156,3 +156,22 @@ test('without anchoring the marker is found anywhere, as the reply splitter need
   const later = ['вступление', '--- # voice', 'текст'].join('\n')
   assert.notEqual(readVoiceMarkup(later).voice, null)
 })
+
+test('a marker after a quotation is still the channel block', async () => {
+  const { readVoiceMarkup } = await import('../markup.mjs')
+  // The client puts a quoted message on top, the channel writes its block after it: the quote
+  // is markup, not the person's words, so the block still counts.
+  const withQuote = ['> предыдущее сообщение', '> вторая строка цитаты', '', '--- # voice', 'включи свет'].join('\n')
+  const read = readVoiceMarkup(withQuote, { anchored: true })
+  assert.notEqual(read.voice, null, 'маркер после цитаты распознаётся')
+  // The quotation stays with the text: it is part of what the person sent, not the block.
+  assert.ok(read.text.includes('включи свет'))
+  assert.ok(read.text.includes('предыдущее сообщение'))
+})
+
+test('the same line inside a quotation is not a marker at all', async () => {
+  const { splitVoiceMarkers } = await import('../markup.mjs')
+  // `> --- # voice` is quoted text: the glued-marker recovery must not pull it out of the quote.
+  const quoted = ['> --- # voice', '> включи свет'].join('\n')
+  assert.deepEqual(splitVoiceMarkers(quoted).blocks, [])
+})
