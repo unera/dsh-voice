@@ -123,6 +123,11 @@ export function annotateVoiceMessages (messages) {
     // `anchored`: only a marker at the top of the message makes it a voice message. A quoted
     // reply carries the words of an earlier answer, and that answer may well have explained the
     // marker — treating it as speech turned ordinary text into a spoken turn.
+    //
+    // The assumption this rests on: a channel that has speech to give writes its block first.
+    // Every channel in the tree does exactly that, and the Android node does not write a marker
+    // at all (it sets `source.voice`). A future channel that prefixes its block would have its
+    // message read as plain text — silently, which is the failure to watch for if one appears.
     const read = marked ? { text, voice: { options: {} } } : readVoiceMarkup(text, { anchored: true })
     if (!read.voice) {
       rewritten.push(message)

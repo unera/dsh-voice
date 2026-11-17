@@ -140,6 +140,10 @@ test('a marker inside a quotation does not make the message a voice one', async 
   // A person replies by quoting it and writes plain text — that is not a spoken message.
   const quoted = ['> ## Голосовые ответы', '> ', '> --- # voice', '> включи свет', '', 'обычный текст'].join('\n')
   assert.equal(readVoiceMarkup(quoted, { anchored: true }).voice, null)
+  // Plain text before the marker is enough to make the block somebody's quotation of the
+  // format rather than the channel's own block: the channel never writes a prefix.
+  const prefixed = ['вступление', '--- # voice', 'текст'].join('\n')
+  assert.equal(readVoiceMarkup(prefixed, { anchored: true }).voice, null)
   // The channel writes its block at the very top, and that is still a voice message.
   const top = ['--- # voice device=pixel', 'включи свет'].join('\n')
   const read = readVoiceMarkup(top, { anchored: true })
