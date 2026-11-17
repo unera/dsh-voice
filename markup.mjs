@@ -20,6 +20,8 @@
 // an unterminated ``` fence are ignored as well: a half-written answer must not
 // have its code sample arm the parser.
 
+import { parseVoiceDocument } from './structure.mjs'
+
 /** Marker roles this format knows; unknown ones are not markers at all. */
 const MARKER_KINDS = new Set(['voice', 'say', 'screen', 'text'])
 
@@ -145,6 +147,21 @@ function joinParts(parts) {
  */
 export function splitReply(text) {
   const source = typeof text === 'string' ? text : ''
+  // The document with the play mark is the format the chats use now, and a spoken
+  // turn gets the same instructions as any other answer: three lines, the mark,
+  // then the rest. Read it first, and fall back to the older `# say` / `# screen`
+  // markers for a reply written before the change or by a model that remembers them.
+  const document = parseVoiceDocument(source)
+  if (document.ok) {
+    return {
+      speak: document.spoken,
+      screen: document.rest,
+      parts: [
+        { kind: 'voice', role: 'speak', first: true, text: document.spoken },
+        { kind: 'screen', role: 'screen', first: false, text: document.rest },
+      ],
+    }
+  }
   const { blocks, plain } = splitVoiceMarkers(source)
 
   if (blocks.length === 0) {

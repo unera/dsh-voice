@@ -112,7 +112,10 @@ test('install registers the listener globally and the reply contract', async () 
   const section = host.sections[0]
   assert.equal(section.name, 'dsh-voice:reply-contract')
   assert.equal(section.order, 119)
-  assert.match(section.text, /--- # say/)
+  // The format itself is described once, by the spoken-reply contract; this section used to
+  // teach its own `# say` / `# screen` markers, and the model answered in the older one.
+  assert.match(section.text, /тот же, что у любого озвучиваемого ответа/)
+  assert.doesNotMatch(section.text, /--- # say/)
   assert.match(section.text, /не пересказывай вопрос/)
 })
 

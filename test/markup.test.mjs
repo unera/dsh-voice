@@ -113,3 +113,23 @@ test('a marker glued to the sentence before it still splits', () => {
   assert.match(reply.screen, /\/dev\/sda1/)
   assert.doesNotMatch(reply.speak, /---/)
 })
+
+test('a reply in the play-mark document is split into speech and screen', async () => {
+  const { splitReply } = await import('../markup.mjs')
+  const reply = ['---', '🔊Свет включил, в коридоре горит.', '---', 'Датчик сработал в 21:14.'].join('\n')
+  const split = splitReply(reply)
+  // The format the chats use now reaches the spoken turn too: the part under the mark is
+  // what is heard, everything after the second rule is what is read.
+  assert.equal(split.speak, 'Свет включил, в коридоре горит.')
+  assert.equal(split.screen, 'Датчик сработал в 21:14.')
+})
+
+test('the older say and screen markers still parse', async () => {
+  const { splitReply } = await import('../markup.mjs')
+  const reply = ['--- # say', 'Свет включил.', '--- # screen', 'Датчик сработал.'].join('\n')
+  const split = splitReply(reply)
+  // A reply written before the change — or by a model that remembers the old markers — must
+  // keep working: dropping the format is a prompt change, not a parser one.
+  assert.equal(split.speak, 'Свет включил.')
+  assert.equal(split.screen, 'Датчик сработал.')
+})

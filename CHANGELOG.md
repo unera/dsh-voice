@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.5] - 2026-11-17
+### Changed
+- **A spoken turn answers in the same document as every other reply.** The voice contour used to
+  split answers by its own `--- # say` / `--- # screen` markers while the rest of the chats had
+  moved to the `🔊` document — and its prompt section taught the old markers, so the model
+  answered in the older format. `splitReply()` now reads the play-mark document first and falls
+  back to the old markers (a reply written before the change keeps working), and the prompt
+  section no longer describes a format of its own.
+
 All notable changes to this package are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
