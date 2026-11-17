@@ -5,6 +5,17 @@ All notable changes to this package are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-11-17
+### Fixed
+- **An answer the device never acknowledges no longer holds the exchange forever.**
+  `nodes.call` waits as long as the node allows, and a node with no `default_timeout` allows
+  indefinitely: a device that dropped off its socket left the exchange open, the screen on
+  "принято хостом", and `new-session` deferred for as long as the exchange counted as active.
+  The wait is now bounded at twenty seconds and says so in the log.
+- The `synthesized` trace line names the tempo that was applied, next to the length the
+  provider reported: a settings card saying 1.45 and a file that plays at 1.0 is invisible
+  without both numbers.
+
 ## [0.7.0] - 2026-11-17
 ### Added
 - **The synthesizer no longer hears markdown.** A fenced block becomes one spoken sentence —

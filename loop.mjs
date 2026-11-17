@@ -24,6 +24,36 @@ import { toVoiceNote } from './audio.mjs'
  * behind it, so answers arrived three or four questions late.
  */
 const RECORD_TIMEOUT_SECONDS = 12
+/** How long the device may take to acknowledge `voice.answer` before the exchange gives up. */
+const ANSWER_DEADLINE_MS = 20_000
+
+/** Returned by {@link withDeadline} when the wait ran out. */
+export const DEADLINE = Symbol('deadline')
+
+/**
+ * Await a promise, but not forever.
+ *
+ * `nodes.call` waits as long as the node says it may, and a node with no `default_timeout`
+ * says nothing at all — so a device that is off the network holds the caller indefinitely.
+ * The loser of the race is left to settle on its own; nothing here can cancel it.
+ *
+ * @param work - the pending call.
+ * @param ms - how long to wait.
+ * @returns the value, or {@link DEADLINE}.
+ */
+export async function withDeadline (work, ms) {
+  let timer = null
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(DEADLINE), ms)
+    timer.unref?.()
+  })
+  try {
+    return await Promise.race([work, timeout])
+  } finally {
+    if (timer !== null) clearTimeout(timer)
+  }
+}
+
 /** How long a synthesized file waits for the device to fetch it before it is litter. */
 const AUDIO_TTL_MS = 120_000
 /**
@@ -1251,9 +1281,16 @@ export function createVoiceLoop ({
     })
   }
 
-  /** The configured playback tempo, applied to host audio only. */
+  /**
+   * The configured playback tempo, applied to host audio only.
+   *
+   * The tempo belongs to the engine that speaks, and the service names it through
+   * `preferredSpeed()`. It used to be read from `snapshot().selection.speed`, a field the
+   * service no longer returns — every voice answer was played at 1.0 whatever the settings
+   * said, and the settings card looked broken because it was.
+   */
   function tempo () {
-    const configured = Number(tts()?.snapshot?.().selection?.speed ?? 1)
+    const configured = Number(tts()?.preferredSpeed?.() ?? 1)
     return Number.isFinite(configured) && configured > 0 ? configured : 1
   }
 
@@ -1412,7 +1449,9 @@ export function createVoiceLoop ({
         mkdirSync(answersDir, { recursive: true })
         const wavPath = join(answersDir, `say-${Date.now()}.wav`)
         writeFileSync(wavPath, speech.audio)
-        trace?.mark('synthesized', { seconds: audioSeconds })
+        // The tempo applied to the file and the length it actually has: a settings card that
+        // says 1.45 and a file that plays at 1.0 is invisible without these two numbers.
+        trace?.mark('synthesized', { seconds: audioSeconds, tempo: tempo() })
         audioPath = join(answersDir, `${id ?? Date.now()}.ogg`)
         try {
           await toVoiceNote(wavPath, audioPath, tempo(), { signal: new AbortController().signal })
@@ -1465,7 +1504,18 @@ export function createVoiceLoop ({
     const guard = setTimeout(() => cleanup([audioPath]), AUDIO_TTL_MS)
     guard.unref?.()
     try {
-      const outcome = await pending
+      // A device that is not on its socket cannot answer, and `nodes.call` has no deadline of
+      // its own when the node has no `default_timeout`. Without this the exchange never closes:
+      // the node stays "awaiting", `new-session` is deferred forever, and the screen sits on
+      // "принято хостом" with no answer. A deadline turns that into a stated failure.
+      const outcome = await withDeadline(pending, ANSWER_DEADLINE_MS)
+      if (outcome === DEADLINE) {
+        log.warn?.('[dsh-voice] устройство не подтвердило ответ за отведённое время', {
+          node, id, deadlineMs: ANSWER_DEADLINE_MS,
+        })
+        trace?.mark('answered', { via: 'timeout' })
+        return null
+      }
       if (outcome?.status !== 'ok') {
         log.warn?.('[dsh-voice] the device did not take the answer:', outcome?.message ?? outcome?.code)
       }

@@ -1986,3 +1986,13 @@ test('an exchange that times out says so out loud', async (t) => {
   assert.equal(done.length, 1, 'the exchange is closed once, not left open')
   assert.match(done[0], /reason=timeout/)
 })
+
+test('an answer the device never acknowledges does not hold the exchange forever', async () => {
+  // `nodes.call` waits as long as the node allows, and a node without `default_timeout` allows
+  // forever. That hung exchange used to freeze the node: the screen stayed on "принято хостом",
+  // and `new-session` was deferred because an exchange for that node was still open.
+  const { withDeadline, DEADLINE } = await import('../loop.mjs')
+  const never = new Promise(() => {})
+  assert.equal(await withDeadline(never, 50), DEADLINE, 'ожидание ограничено')
+  assert.equal(await withDeadline(Promise.resolve('ok'), 50), 'ok', 'успех проходит как был')
+})
