@@ -593,9 +593,6 @@ export function createVoiceLoop ({
   /** Where a synthesized answer waits for the device to fetch it: `<cacheDir>/out/<run>`. */
   const answersDir = runOutputDir(cacheDir, run)
 
-  /** Nodes whose "new session" arrived while an exchange was still running. */
-  const resetPending = new Set()
-
   /** When each node last warmed the synthesizer up, for the debounce. */
   const warmups = new Map()
 
@@ -1372,19 +1369,40 @@ export function createVoiceLoop ({
   }
 
   /**
-   * Free the node and, if a reset was asked for while it was busy, apply it now.
+   * The node has nothing in flight any more.
    *
-   * The reset is deliberately late: the person may press "new session" while the answer to the
-   * sentence they just said is still being prepared, and dropping that exchange would lose words
-   * they have already spoken.
+   * Nothing is applied here: the loop keeps state, not an order of operations. A command that
+   * arrives while an exchange runs acts at once and the exchange is dropped (see
+   * `abandonExchange`), so there is never a request waiting for this moment.
    *
    * @param nodeName - the node that is no longer busy.
    */
   function releaseNode (nodeName) {
     active.delete(nodeName)
-    if (!resetPending.delete(nodeName)) return
-    forgetBinding(nodeName)
-    log.info?.('[dsh-voice] the deferred reset is applied', { node: nodeName })
+  }
+
+  /**
+   * Drop whatever is still in flight for a node.
+   *
+   * The person asked for a new conversation: the exchange they interrupted is no longer
+   * interesting. Its answer will still arrive from the harness — a turn in flight cannot be
+   * un-run — and `finishAwaiting` returns null for a session it no longer knows, which is the
+   * whole of "an old answer is dropped".
+   *
+   * @param nodeName - the node whose work is abandoned.
+   * @returns how many exchanges were abandoned.
+   */
+  function abandonExchange (nodeName) {
+    let abandoned = 0
+    for (const [sessionId, entry] of [...awaiting.entries()]) {
+      if (entry.node !== nodeName) continue
+      clearTimeout(entry.timer)
+      awaiting.delete(sessionId)
+      drafts.delete(sessionId)
+      abandoned += 1
+    }
+    active.delete(nodeName)
+    return abandoned
   }
 
   /** Drop the node → session binding so the next input starts a new conversation. */
@@ -1409,14 +1427,14 @@ export function createVoiceLoop ({
     if (!nodeName) return { status: 'no-node' }
     const trace = createTrace({ id: `new-session-${nodeName}`, node: nodeName, log })
     trace.mark('new-session')
-    if (active.has(nodeName) || [...awaiting.values()].some((entry) => entry.node === nodeName)) {
-      resetPending.add(nodeName)
-      trace.done('deferred', { language })
-      return { status: 'deferred' }
-    }
+    // No waiting for the node to go idle: a command is an order, not a wish. Whatever is in
+    // flight is dropped — the person asked for a new conversation, and an answer to the old one
+    // is worth less than a button that works when it is pressed.
+    const abandoned = abandonExchange(nodeName)
     forgetBinding(nodeName)
-    trace.done('ok', { language })
-    return { status: 'ok' }
+    trace.done('ok', { abandoned, language })
+    log.info?.('[dsh-voice] the binding is dropped on request', { node: nodeName, abandoned })
+    return { status: 'ok', abandoned }
   }
 
   /**

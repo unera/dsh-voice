@@ -997,7 +997,7 @@ test('a new-session event drops the binding, so the next take starts a new conve
   assert.equal(second.session, 'session-2')
 })
 
-test('a reset during a running exchange waits for it to finish', async (t) => {
+test('a reset during a running exchange drops that exchange at once', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-voice-new-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   let created = 0
@@ -1020,21 +1020,23 @@ test('a reset during a running exchange waits for it to finish', async (t) => {
   const first = await loop.handleUpload({ node: 19, nodeName: 'A059P', id: 'r1', path: take(), seconds: 1.2 })
   await loop.observeSessionEvent({ id: first.session }, { type: 'turn/start', data: { turn: 1 } })
 
-  // the person asks for a new session while the answer to what they already said is still coming
+  // The person asks for a new session while the answer to what they already said is still
+  // coming. The command acts now: the exchange is dropped, not queued behind it.
   const reset = loop.handleNewSession({ node: 19, nodeName: 'A059P' })
-  assert.equal(reset.status, 'deferred')
-  assert.equal(created, 1, 'the running exchange keeps its session')
+  assert.deepEqual([reset.status, reset.abandoned], ['ok', 1])
+  assert.equal(created, 1, 'the abandoned exchange keeps the session it had')
 
+  // Its answer still arrives from the harness — a turn in flight cannot be un-run — and is
+  // dropped here instead of being spoken into a conversation nobody is looking at.
   await loop.observeSessionEvent({ id: first.session }, {
     type: 'assistant/message',
     data: { turn: 1, message: { content: [{ type: 'text', text: '--- # say\nответ' }] } },
   })
   await loop.observeSessionEvent({ id: first.session }, { type: 'turn/end', data: { turn: 1, reason: 'completed' } })
+  assert.equal(nodes.calls.filter((call) => call.method === 'chat' && call.data.role === 'assistant').length, 0,
+    'ответ брошенного обмена не проговаривается')
 
-  // the answer was still delivered to the old session, and only then did the reset apply
-  const answered = nodes.calls.filter((call) => call.method === 'chat' && call.data.role === 'assistant')
-  assert.equal(answered.length, 1)
-
+  // And the next press starts a new conversation.
   const second = await loop.handleUpload({ node: 19, nodeName: 'A059P', id: 'r2', path: take(), seconds: 1.2 })
   assert.equal(created, 2)
   assert.equal(second.session, 'session-2')

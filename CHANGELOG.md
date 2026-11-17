@@ -5,6 +5,17 @@ All notable changes to this package are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.3] - 2026-11-17
+### Changed
+- **"New session" acts at once instead of waiting for the node to go idle.** The loop used to
+  keep a `resetPending` set and apply the reset when the running exchange finished — a lock in
+  everything but name, and the reason a button press looked dead while an exchange was stuck.
+  `abandonExchange()` drops whatever is in flight for that node (timers cleared, awaiting entry
+  and draft forgotten), the binding is dropped immediately, and the next press starts a new
+  conversation. The answer to the abandoned exchange still arrives from the harness — a turn in
+  flight cannot be un-run — and is dropped, because `finishAwaiting` returns null for a session
+  it no longer knows. Losing one answer is the honest price of a command that works when pressed.
+
 ## [0.7.2] - 2026-11-17
 ### Added
 - The `synthesized` trace line carries the length of the file on disk beside the length the
