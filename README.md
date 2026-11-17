@@ -441,52 +441,38 @@ cannot be created, and a missing recognizer each have their own words and their 
 A channel that received speech writes its transcript as a service block, because
 the prompt RPC cannot carry a message source:
 
-```text
---- # voice device=pixel speed=1.2
-включи свет в коридоре
-```
-
-A message assembled in-process (the Android node) needs no block: it sets
-`source.voice = true` on the message it delivers.
+A message assembled in-process (the Android node) needs nothing in its text: it sets
+`source.voice = true` on the message it delivers, and that is the only thing read. The
+older `--- # voice` block for channels that could not set a source is gone — a format
+written into the text is read back out of the text, quotes included, and a reply that
+quoted an answer explaining the format became a spoken turn.
 
 The answer names what is meant to be heard and what is only meant to be read:
 
 ```text
---- # say
-Свет включил, в коридоре горит.
---- # screen
+---
+🔊Свет включил, в коридоре горит.
+---
 Датчик сработал в 21:14, лампа была выключена 40 минут.
 ```
 
-| marker | meaning |
+| shape of the reply | meaning |
 | --- | --- |
-| `--- # voice`, `--- # say` | spoken |
-| `--- # screen`, `--- # text` | shown only |
-| a document with no marker | the first one is spoken and shown, later ones are shown only |
-| no marker at all | the whole reply is spoken and shown |
-
-A marker is a **whole line** starting with `---` and carrying a `#` comment. A
-bare `---` is a markdown rule or a table separator far more often than a voice
-marker, so it is not one. Lines inside a fenced code block are never markers,
-and an unterminated fence swallows the rest instead of arming the parser.
-
-The marker tail carries `key=value` options (`device=pixel`, `speed=1.2`). The
-parser keeps unknown keys: the notice passes them to the model, and a later
-layer may read them for itself.
+| two `---` rules and a line under the mark `🔊` | the part under the mark is spoken, the rest is read |
+| no document at all | the whole reply is shown, and spoken as it is when something needs to be said |
+| anything else — one rule, three rules, an empty part, no mark | not a document: shown as written, no audio |
 
 ## What the plugin does
 
-1. On `agent/pre-step` it lifts a `--- # voice` block out of a claimed user
-   message and records it as its own `plugin:dsh-voice` context message next to
-   the user's words — the same trick `dsh-im` uses for quoted replies. A message
-   marked only in its `source` gets the notice without any rewriting.
+1. On `agent/pre-step` it puts a `plugin:dsh-voice` notice beside every message the
+   channel marked with `source.voice = true`. The person's own text is never
+   rewritten: there is no marker in it to lift out.
 2. It registers one system-prompt section (`dsh-voice:reply-contract`, order
-   119) with the rules for a spoken answer: one to three sentences, no markdown,
-   no tables, no code blocks, no links, details in the `# screen` part.
+   119) with the rules of a spoken turn: short, no markdown, no tables, no code
+  blocks, no links, details in the part below the second rule.
 
-A failed split never costs the user their message: the listener returns the
-original decision and the marker stays inline, exactly as it would on a Host
-without this plugin.
+A failed step never costs the user their message: the listener returns the
+original decision unchanged.
 
 ## Use the parser without the plugin
 
