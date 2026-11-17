@@ -5,6 +5,25 @@ All notable changes to this package are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-11-17
+### Added
+- **The synthesizer no longer hears markdown.** A fenced block becomes one spoken sentence —
+  "пропущен многострочный код" — and a table becomes "пропущена таблица" (en, zh in the same
+  dictionary, chosen by the language of the voice). Inline markup is dropped: bold, italics,
+  strikethrough and inline code keep their words, a link keeps its text and loses the URL, an
+  image goes entirely. Headings, quote marks, list bullets and horizontal rules are not read
+  out, and symbols that are not words (emoji) never reach the engine.
+- A first part longer than the limit is **cut, not refused**: the cut lands on a sentence
+  boundary when one is close, otherwise on a word, and ends with an ellipsis and the spoken
+  tail "остаток текста не проговорён". The tail counts toward the limit, so the limit always
+  holds — in characters, in the language being spoken. A part that is nothing but code and
+  tables has nothing to say and is logged as `empty-after-clean` instead of synthesizing.
+### Changed
+- The contract asks for what the engine can read: numbers and dates as words, and a first part
+  of about **60% of the configured limit** — 360 characters at a limit of 600, 600 at 1000 —
+  so an answer written to the advice still has room for the spoken tail once code and tables
+  are replaced. Naming a fixed number would contradict every configuration but one.
+
 ## [0.6.2] - 2026-11-17
 ### Changed
 - The contract states the way in one sentence instead of warning about a tool: "if the answer is

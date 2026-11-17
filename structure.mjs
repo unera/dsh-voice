@@ -165,6 +165,11 @@ export function parseVoiceDocument (answer) {
  * @returns the text of the system-prompt section.
  */
 export function replyContract ({ maxChars = DEFAULT_MAX_CHARS, enabled = true } = {}) {
+  // What the model is asked to aim for, as a share of what the Host will accept:
+  // an answer written to the edge of the limit has no room left for the spoken tail
+  // once code and tables are replaced, so the advice sits well below the limit
+  // instead of naming a number that a different configuration would contradict.
+  const aim = Math.max(1, Math.round(maxChars * 0.6))
   const state = enabled
     ? 'Озвучка включена: первая часть уйдёт голосом, если ответ размечен.'
     : 'Озвучка сейчас отключена галкой «Отключить озвучивание ответов»: разметку писать можно, звука не будет.'
@@ -188,7 +193,8 @@ ${SPOKEN_MARK}ответ голосом
 - ровно два \`---\` на ответ: третий сделает ответ не документом;
 - ответ может начинаться с цитаты (\`>\` строки) — она не мешает: документ начинается со следующего \`---\`;
 - между значком и текстом пробел не обязателен, пробел или тире после значка в озвучку не попадут;
-- первая часть — не длиннее ${maxChars} символов, без markdown, ссылок и блоков кода;
+- первая часть — по возможности до ${aim} символов (жёсткий предел сейчас ${maxChars}); цифры и даты пиши словами, а не цифрами: их читают вслух;
+- код и таблицы в первую часть не клади: вместо них прозвучит «пропущен многострочный код» и «пропущена таблица», а всё, что не влезло в предел, обрежется с хвостом «остаток текста не проговорён»;
 - обе части непустые; при любом отклонении звука не будет — ответ уйдёт как есть;
 - маркеры остаются в ответе, их видит человек;
 - если ответ просят голосом или озвучить — это и есть весь способ: пиши такой документ, и хост синтезирует его сам. Никаких инструментов для этого не нужно;

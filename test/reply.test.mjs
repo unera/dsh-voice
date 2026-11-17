@@ -222,26 +222,25 @@ test('an empty first part is passed through as it is', async (t) => {
   assert.equal(answerInLog(session), answer)
 })
 
-test('the limit is the configured X: exactly X speaks, X+1 does not', async (t) => {
+test('the limit is the configured X: exactly X speaks, X+1 is cut with a spoken tail', async (t) => {
   const directory = await cacheDir(t)
-  const limit = 40
+  const limit = 90
   const fits = 'а'.repeat(limit)
-  const overflows = 'а'.repeat(limit + 1)
 
   const good = await runTurn({ answer: voiceDocument(fits), cacheDir: directory, config: { maxChars: limit } })
   assert.equal(good.outcome.delivered, true)
   assert.equal(good.outcome.chars, limit)
-  assert.equal(good.outcome.limit, limit)
 
-  const bad = await runTurn({ answer: voiceDocument(overflows), cacheDir: directory, config: { maxChars: limit } })
-  assert.deepEqual([bad.outcome.delivered, bad.outcome.reason, bad.outcome.asIs], [false, 'too-long', true])
-  assert.equal(bad.outcome.chars, limit + 1)
-  assert.equal(bad.service.calls.resolve.length, 0)
-  assert.equal(bad.session.appended.length, 0)
-  assert.equal(answerInLog(bad.session), voiceDocument(overflows))
+  // A longer first part is no longer a refusal: the text is cut to fit and the
+  // listener is told that the rest is missing. Silence was the wrong answer — the
+  // person asked to hear the reply, not to hear nothing.
+  const bad = await runTurn({ answer: voiceDocument('б'.repeat(limit * 2)), cacheDir: directory, config: { maxChars: limit } })
+  assert.equal(bad.outcome.delivered, true, 'перебор лимита больше не отказ')
+  assert.equal(bad.outcome.chars <= limit, true, 'и в лимит всё равно укладывается')
+  assert.equal(bad.service.calls.synthesize.length, 1)
 })
 
-test('Cyrillic is counted in characters, not bytes: 600 speaks, 601 does not', async (t) => {
+test('Cyrillic is counted in characters, not bytes, and both ends fit the limit', async (t) => {
   const directory = await cacheDir(t)
   const fits = 'я'.repeat(DEFAULT_MAX_CHARS)
   const overflows = 'я'.repeat(DEFAULT_MAX_CHARS + 1)
@@ -252,20 +251,21 @@ test('Cyrillic is counted in characters, not bytes: 600 speaks, 601 does not', a
   assert.equal(good.outcome.chars, 600)
   assert.equal(good.service.calls.resolve[0].text, fits)
 
-  const bad = await runTurn({ answer: voiceDocument(overflows), cacheDir: directory })
-  assert.deepEqual([bad.outcome.delivered, bad.outcome.reason], [false, 'too-long'])
-  assert.equal(bad.outcome.chars, 601)
-  assert.equal(bad.service.calls.resolve.length, 0)
+  const cut = await runTurn({ answer: voiceDocument(overflows), cacheDir: directory })
+  assert.equal(cut.outcome.delivered, true)
+  assert.equal(cut.outcome.chars <= DEFAULT_MAX_CHARS, true, 'и перебор укладывается в те же 600 символов, а не в 1200 байт')
 })
 
 test('the limit set in the configuration is the one applied', async (t) => {
   const directory = await cacheDir(t)
-  const good = await runTurn({ answer: voiceDocument('ок!'), cacheDir: directory, config: { maxChars: 3 } })
+  const good = await runTurn({ answer: voiceDocument('ок!'), cacheDir: directory, config: { maxChars: 20 } })
   assert.equal(good.outcome.delivered, true)
   assert.equal(good.outcome.chars, 3)
 
-  const bad = await runTurn({ answer: voiceDocument('ок!!'), cacheDir: directory, config: { maxChars: 3 } })
-  assert.deepEqual([bad.outcome.delivered, bad.outcome.reason], [false, 'too-long'])
+  // A tiny limit leaves room only for the tail that says the rest is missing.
+  const tiny = await runTurn({ answer: voiceDocument('ок! '.repeat(20)), cacheDir: directory, config: { maxChars: 20 } })
+  assert.equal(tiny.outcome.delivered, true)
+  assert.equal(tiny.outcome.chars <= 20, true)
 })
 
 test('no synthesizer means no voice note, and no error either', async (t) => {

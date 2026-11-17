@@ -26,6 +26,7 @@ import { extname, join } from 'node:path'
 
 import { toVoiceNote } from './audio.mjs'
 import { charCount, parseVoiceDocument, replyContract } from './structure.mjs'
+import { speechText } from './speech-text.mjs'
 import { defaultCacheDir, normalizeReplySettings } from './settings.mjs'
 import { waitForSnapshot } from './probe.mjs'
 
@@ -374,13 +375,20 @@ async function speakClosingTurn ({ agent, turn, signal }, settings, { ctx, log }
   // answer that is not one passes through exactly as written.
   const document = parseVoiceDocument(answer)
   if (!document.ok) return { delivered: false, reason: document.reason, asIs: true }
-  const spoken = document.spoken
 
-  // Rule 3: the limit is in characters, not bytes.
-  const chars = charCount(spoken)
-  if (chars > settings.maxChars) {
-    return { delivered: false, reason: 'too-long', asIs: true, chars, limit: settings.maxChars }
+  // What the engine hears is not what the reader sees: code fences and tables
+  // become one sentence each, inline markup is dropped, and anything past the
+  // limit is cut with a spoken tail saying so. The limit therefore always holds.
+  const spoken = speechText(document.spoken, {
+    language: settings.language,
+    maxChars: settings.maxChars,
+  })
+  if (spoken === '') {
+    // Everything in the first part was code, a table or markup: nothing to say.
+    log.info?.('[dsh-voice] первая часть пуста после чистки: озвучивать нечего', { turn })
+    return { delivered: false, reason: 'empty-after-clean' }
   }
+  const chars = charCount(spoken)
 
   const engine = settings.service ?? service(ctx, 'textToSpeech')
   if (typeof engine?.synthesize !== 'function' || typeof engine?.resolve !== 'function') {
