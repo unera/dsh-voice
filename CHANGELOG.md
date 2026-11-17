@@ -5,6 +5,14 @@ All notable changes to this package are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2] - 2026-11-17
+### Added
+- The `synthesized` trace line carries the length of the file on disk beside the length the
+  provider reported. Those two numbers plus the tempo are what tells "the tempo was ignored"
+  from "the provider's estimate is wrong": the answer the loop produced measured exactly half
+  the length the provider claimed, which is either an `atempo` of 2 or an estimate off by two,
+  and no amount of reading the code decides between them.
+
 ## [0.7.1] - 2026-11-17
 ### Fixed
 - **An answer the device never acknowledges no longer holds the exchange forever.**

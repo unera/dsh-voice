@@ -24,6 +24,29 @@ import { toVoiceNote } from './audio.mjs'
  * behind it, so answers arrived three or four questions late.
  */
 const RECORD_TIMEOUT_SECONDS = 12
+/**
+ * The real length of a file, in seconds, or null when it cannot be measured.
+ *
+ * Used only for the trace: a provider's idea of how long its audio is can be wrong, and
+ * "the voice sounds slower than the card says" needs the length of the artefact itself.
+ *
+ * @param path - the media file.
+ * @returns seconds, or null.
+ */
+async function durationOf (path) {
+  try {
+    const { execFile } = await import('node:child_process')
+    const out = await new Promise((resolve, reject) => {
+      execFile('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path],
+        { timeout: 5_000 }, (error, stdout) => (error ? reject(error) : resolve(stdout)))
+    })
+    const value = Number(String(out).trim())
+    return Number.isFinite(value) ? Number(value.toFixed(2)) : null
+  } catch {
+    return null
+  }
+}
+
 /** How long the device may take to acknowledge `voice.answer` before the exchange gives up. */
 const ANSWER_DEADLINE_MS = 20_000
 
@@ -1451,7 +1474,13 @@ export function createVoiceLoop ({
         writeFileSync(wavPath, speech.audio)
         // The tempo applied to the file and the length it actually has: a settings card that
         // says 1.45 and a file that plays at 1.0 is invisible without these two numbers.
-        trace?.mark('synthesized', { seconds: audioSeconds, tempo: tempo() })
+        // The tempo and the length of the file as it is on disk, next to the length the
+        // provider reported: three numbers that tell a tempo problem from a wrong estimate.
+        trace?.mark('synthesized', {
+          seconds: audioSeconds,
+          tempo: tempo(),
+          fileSeconds: await durationOf(audioPath),
+        })
         audioPath = join(answersDir, `${id ?? Date.now()}.ogg`)
         try {
           await toVoiceNote(wavPath, audioPath, tempo(), { signal: new AbortController().signal })
