@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.9] - 2026-11-17
+### Fixed
+- **A marker glued to quoted text is not a marker either.** 0.7.8 refused a quoted marker only when
+  the quotation consisted of `>` and spaces; a quoted sentence that mentioned the marker
+  («маркер выглядит так: --- # voice») still had it pulled out by the glued-marker recovery and
+  became a spoken turn — the original bug through another door. The test for the glued case is
+  now in the suite, next to the one for the marker on its own line.
+
 ## [0.7.8] - 2026-11-17
 ### Fixed
 - **A quotation before the block no longer hides it.** Anchoring the marker at the top (0.7.7) was

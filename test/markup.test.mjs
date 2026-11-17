@@ -175,3 +175,14 @@ test('the same line inside a quotation is not a marker at all', async () => {
   const quoted = ['> --- # voice', '> включи свет'].join('\n')
   assert.deepEqual(splitVoiceMarkers(quoted).blocks, [])
 })
+
+test('a marker glued to quoted text is still not a marker', async () => {
+  const { readVoiceMarkup } = await import('../markup.mjs')
+  // The quoted answer explained the format in a sentence, not on a line of its own.
+  const quoted = ['> маркер выглядит так: --- # voice', '> включи свет'].join('\n')
+  assert.equal(readVoiceMarkup(quoted, { anchored: true }).voice, null)
+  // And a marker the model glued to its own sentence is still recovered.
+  const reply = ['Пятьдесят семь процентов.--- # screen', 'подробности'].join('\n')
+  const { splitVoiceMarkers } = await import('../markup.mjs')
+  assert.deepEqual(splitVoiceMarkers(reply).blocks.map((block) => block.kind), ['screen'])
+})

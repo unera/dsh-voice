@@ -95,7 +95,10 @@ export function splitVoiceMarkers(text) {
       // A quotation is not a glued marker: `> --- # voice` is somebody's quoted text, not the
       // channel's block. Without this, a reply that quotes an answer explaining the format
       // carried the marker and the whole message became a spoken turn.
-      const quoted = glued && /^[>\s]*$/.test(glued[1])
+      // The whole line is a quotation, not just a prefix of `>` marks: a quoted sentence may
+      // itself mention the marker ("маркер выглядит так: --- # voice"), and pulling it out of
+      // the quote turned the pasted example back into a real block.
+      const quoted = glued && /^\s*>/.test(glued[1])
       if (glued && !quoted && !MARKER_LINE.test(raw)) {
         plainLines.push(glued[1])
         line = glued[2]
