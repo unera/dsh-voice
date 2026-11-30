@@ -179,9 +179,9 @@ test('an answer without markers is passed through with no sound at all', async (
   assert.equal(service.calls.synthesize.length, 0)
   assert.equal(session.appended.length, 0)
   assert.deepEqual(Buffer.from(answerInLog(session), 'utf8'), Buffer.from(answer, 'utf8'))
-  // The reason a marked answer stays silent is an info line: it is the only place
-  // that names the format problem, and debug is off in a normal log.
-  const skipped = logger.entries.info.find(([text]) => /как есть/u.test(text))
+  // An answer with no rules at all is the ordinary case: its reason stays at
+  // debug, so a normal log is not filled with one line per reply.
+  const skipped = logger.entries.debug.find(([text]) => /как есть/u.test(text))
   assert.equal(skipped[1].reason, 'not-a-document')
 })
 

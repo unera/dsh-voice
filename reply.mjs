@@ -296,6 +296,15 @@ export function withTimeout (work, ms, message = 'озвучка не успел
  */
 export const SNAPSHOT_GRACE_MS = 50
 
+/**
+ * Refusal reasons that mean the answer was meant to be a document.
+ *
+ * `not-a-document` and `no-answer` are the ordinary case — most answers carry no
+ * rules and no mark — and belong to debug. The rest are a format attempt that
+ * failed, and the person only sees that the voice note is missing.
+ */
+const ATTEMPTED_FORMAT = new Set(['one-marker', 'extra-marker', 'empty-spoken', 'no-mark'])
+
 /** Wait for a timer without keeping the process alive for it. */
 const after = (ms) => new Promise((resolve) => { setTimeout(resolve, ms).unref?.() })
 
@@ -567,10 +576,13 @@ export function installReply (ctx, { config = {}, logger = null, service: engine
           })
         }
       } else if (outcome.asIs) {
-        // A marked answer that is not a document is a format problem the model
-        // made, and the person only sees the missing voice. This line is the one
-        // place that names the reason, so it stays at info.
-        log.info?.('[dsh-voice] ответ уходит как есть, без звука', {
+        // Most answers are simply not documents, and saying so on every ordinary
+        // reply would bury the log. Only a turn that looks like it tried — a rule,
+        // a mark, a missing second rule — is worth a line at info; everything else
+        // stays at debug, where it is available without being noise.
+        const attempted = ATTEMPTED_FORMAT.has(outcome.reason)
+        const write = attempted ? log.info : log.debug
+        write?.('[dsh-voice] ответ уходит как есть, без звука', {
           turn: payload?.turn,
           reason: outcome.reason,
           chars: outcome.chars ?? null,

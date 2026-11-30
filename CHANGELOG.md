@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.2] - 2026-11-30
+### Changed
+- **Only a failed format attempt is logged at info.** 0.8.1 raised every silent
+  answer to info, which meant one line per ordinary reply — `not-a-document` and
+  `no-answer` are the normal case, not a problem. A turn that carries a rule, a
+  mark or a missing second rule still says so at info; the rest stays at debug.
+
+
 ## [0.8.1] - 2026-11-30
 ### Fixed
 - **A short spoken answer is voiced again.** The format is two rules and two parts, and the
