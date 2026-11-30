@@ -144,7 +144,11 @@ export function parseVoiceDocument (answer) {
   const written = lines.slice(first + 1, separator).join('\n').trim()
   const rest = lines.slice(separator + 1).join('\n').trim()
   if (!written) return refusal('empty-spoken')
-  if (!rest) return refusal('empty-rest')
+  // A short answer has nothing to add below the second rule: the model writes the
+  // spoken part and closes the document. Refusing it here cost the whole answer
+  // its voice — the text still went out, silent, with only a debug line saying
+  // why. The boundary is the spoken part: an empty rest is simply nothing to
+  // show beside it.
   // The play mark is what makes the first part speech rather than a paragraph
   // that happens to sit between two rules.
   const marked = splitSpokenMark(written)

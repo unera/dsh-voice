@@ -107,7 +107,12 @@ test('a document needs no closing marker, and trailing dots are just text', () =
 
 test('an empty or blank part makes the document invalid', () => {
   assert.equal(parseVoiceDocument('---\n\n  \n---\nр').reason, 'empty-spoken')
-  assert.equal(parseVoiceDocument('---\nт\n---\n\n   ').reason, 'empty-rest')
+  // A short answer closes the document right after the spoken part: there is
+  // simply nothing to show beside it, and the answer keeps its voice.
+  const closedEarly = parseVoiceDocument('---\n🔊 т\n---\n\n   ')
+  assert.equal(closedEarly.ok, true)
+  assert.equal(closedEarly.spoken, 'т')
+  assert.equal(closedEarly.rest, '')
   // Nothing may follow the separator: `...` used to close a document and is now
   // ordinary text, so it is a real (unwanted) second part, not an empty one.
   assert.equal(parseVoiceDocument('---\n🔊 т\n---\n...').rest, '...')

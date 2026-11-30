@@ -50,13 +50,18 @@ test('two rules alone are a markdown answer, not a spoken one', () => {
   assert.equal(reply.parts.length, 1)
 })
 
-test('a document with an empty part is not a document: the answer travels as written', () => {
-  // Both parts must carry something, or there is nothing to say (or nothing to show).
-  for (const text of ['---\n🔊Свет включил.\n---\n   ', '---\n🔊\n---\nДетали.']) {
-    const reply = splitReply(text)
-    assert.equal(reply.speak, text.trim(), `the whole answer is spoken: ${JSON.stringify(text)}`)
-    assert.equal(reply.screen, text.trim())
-  }
+test('an empty spoken part breaks the document; an empty screen part does not', () => {
+  // Nothing to say means nothing to speak: the answer travels as written.
+  const emptySpeech = '---\n🔊\n---\nДетали.'
+  const broken = splitReply(emptySpeech)
+  assert.equal(broken.speak, emptySpeech.trim())
+  assert.equal(broken.screen, emptySpeech.trim())
+
+  // A short answer closes the document right after the spoken part: the device
+  // speaks it and shows nothing beside it, instead of losing the voice entirely.
+  const short = splitReply('---\n🔊Свет включил.\n---\n   ')
+  assert.equal(short.speak, 'Свет включил.')
+  assert.equal(short.screen, '')
 })
 
 test('a third rule makes the answer a broken document, not a nested one', () => {

@@ -356,6 +356,16 @@ function service (ctx, name) {
 async function speakClosingTurn ({ agent, turn, signal }, settings, { ctx, log }) {
   const session = agent?.session
   if (!session || typeof session.append !== 'function' || typeof session.snapshotEvents !== 'function') {
+    // Without the session there is no answer to read and nothing to declare: the
+    // turn passes silently. Saying which half was missing is what turns "no voice
+    // note" into a fact somebody can act on.
+    log.warn?.('[dsh-voice] у хода нет сессии с append/snapshotEvents: озвучивать нечего', {
+      turn,
+      hasSession: Boolean(session),
+      hasAppend: typeof session?.append === 'function',
+      hasSnapshotEvents: typeof session?.snapshotEvents === 'function',
+      reason: 'no-session',
+    })
     return { delivered: false, reason: 'no-session' }
   }
   const header = session.header ?? {}
@@ -557,7 +567,10 @@ export function installReply (ctx, { config = {}, logger = null, service: engine
           })
         }
       } else if (outcome.asIs) {
-        log.debug?.('[dsh-voice] ответ уходит как есть, без звука', {
+        // A marked answer that is not a document is a format problem the model
+        // made, and the person only sees the missing voice. This line is the one
+        // place that names the reason, so it stays at info.
+        log.info?.('[dsh-voice] ответ уходит как есть, без звука', {
           turn: payload?.turn,
           reason: outcome.reason,
           chars: outcome.chars ?? null,

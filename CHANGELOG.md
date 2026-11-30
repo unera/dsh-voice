@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.1] - 2026-11-30
+### Fixed
+- **A short spoken answer is voiced again.** The format is two rules and two parts, and the
+  parser refused a document whose second part was empty (`empty-rest`). A model answering
+  briefly writes the spoken part and closes the document right after the second rule — the
+  answer still reached the chat as text, silently, and only a `debug` line said why. An empty
+  second part now means exactly what it says: nothing to show beside the spoken text. An empty
+  first part is still a broken document, because there is nothing to say.
+- The reason a marked answer stays silent is no longer `debug`-only where it matters: a missing
+  session, a document that is not a document and an empty spoken part are logged so the next
+  silence can be explained from the log alone.
+
 ## [0.8.0] - 2026-11-17
 ### Removed
 - **The `--- # say` / `--- # screen` / `--- # voice` markers are gone.** They were a second format
